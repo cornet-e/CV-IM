@@ -1508,7 +1508,7 @@ with tab_CVref:
         # Calcul du CV Pooled Robuste pour ce paramètre précis
         pooled = temp_df.groupby([col_automate, 'lot_niveau', 'Annee']).apply(
             lambda x: calculate_cv_pooled_robust_internal(x, p, 'lot_num')
-        ).reset_index(name='CV_Pooled_Robuste')
+        ).reset_index(name='CV_Pooled_Robuste').include_groups=True
         
         # Fusion
         merged = stats.merge(pooled, on=[col_automate, 'lot_niveau', 'Annee'], how='left')
