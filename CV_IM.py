@@ -1510,20 +1510,20 @@ with tab_CVref:
         #     lambda x: calculate_cv_pooled_robust_internal(x, p, 'lot_num')
         # ).reset_index(name='CV_Pooled_Robuste').include_groups=True
         
-        # Calcul de pooled (compatible Pandas < 2.2 et Pandas >= 2.2)
+        # Calcul de pooled compatible TOUTES versions de Pandas
         try:
-            # Pour les versions récentes de Pandas (>= 2.2)
-            pooled_raw = temp_df.groupby([col_automate, "lot_niveau", "Annee"]).apply(
-                lambda x: calculate_cv_pooled_robust_internal(x, p, "lot_num"),
-                include_groups=True,
-            )
-        except TypeError:
-            # Pour les versions plus anciennes de Pandas (< 2.2)
+            # Essai sans include_groups (standard moderne Pandas 2.2+)
             pooled_raw = temp_df.groupby([col_automate, "lot_niveau", "Annee"]).apply(
                 lambda x: calculate_cv_pooled_robust_internal(x, p, "lot_num")
             )
+        except (TypeError, ValueError):
+            # Fallback si jamais une vieille version pose problème
+            pooled_raw = temp_df.groupby([col_automate, "lot_niveau", "Annee"]).apply(
+                lambda x: calculate_cv_pooled_robust_internal(x, p, "lot_num"),
+                include_groups=False,
+            )
 
-        # Sécurisation du type de données retourné
+        # Sécurisation du type pour le merge
         if isinstance(pooled_raw, pd.Series):
             pooled = pooled_raw.reset_index(name="CV_Pooled_Robuste")
         elif isinstance(pooled_raw, pd.DataFrame):
@@ -1531,6 +1531,7 @@ with tab_CVref:
         else:
             pooled = pd.DataFrame(pooled_raw).reset_index()
             pooled.columns = [col_automate, "lot_niveau", "Annee", "CV_Pooled_Robuste"]
+            
         # Fusion
         merged = stats.merge(pooled, on=[col_automate, 'lot_niveau', 'Annee'], how='left')
         merged['paramètre'] = p
