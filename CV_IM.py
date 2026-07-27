@@ -111,10 +111,12 @@ def cv_robuste_mad(x):
     mad = np.nanmedian(np.abs(x - med)) * 1.4826
     return np.nan if med == 0 or np.isnan(med) else (mad / med) * 100
 
-def mad(x):
-    x = pd.to_numeric(x, errors='coerce')
-    med = np.nanmedian(x)
-    return np.nanmedian(np.abs(x - med)) * 1.4826
+def calculate_mad(x):
+    x = pd.to_numeric(x, errors="coerce").dropna()
+    if len(x) == 0:
+        return np.nan
+    med = np.median(x)
+    return np.median(np.abs(x - med)) * 1.4826
 
 def sd_pooled(df, param_name):
     """
@@ -1534,12 +1536,7 @@ with tab_CVref:
             CV_IQR2=cv_robuste_iqr2,
             CV_MAD=cv_robuste_mad
         ).reset_index()
-        
-        # # Calcul du CV Pooled Robuste pour ce paramètre précis
-        # pooled = temp_df.groupby([col_automate, 'lot_niveau', 'Annee']).apply(
-        #     lambda x: calculate_cv_pooled_robust_internal(x, p, 'lot_num')
-        # ).reset_index(name='CV_Pooled_Robuste').include_groups=True
-        
+       
         # Appel standard moderne (sans include_groups qui fait planter Pandas 2.3+)
         pooled_raw = temp_df.groupby([col_automate, "lot_niveau", "Annee"]).apply(
             lambda x: calculate_cv_pooled_robust_internal(x, p, "lot_num")
@@ -1553,7 +1550,7 @@ with tab_CVref:
             pooled = pooled_raw.reset_index()
         else:
             pooled = pd.DataFrame(pooled_raw).reset_index()
-            
+
         # Fusion
         merged = stats.merge(pooled, on=[col_automate, 'lot_niveau', 'Annee'], how='left')
         merged['paramètre'] = p
@@ -2211,7 +2208,7 @@ with tab_IM:
     # st.write("Aperçu des colonnes  :", biais_moyen.columns.tolist())
     # st.dataframe(biais_moyen.head())
     
-    
+
     data_filtrée_IM_grouped = data_filtrée_IM_long.groupby(["Nickname", "lot_niveau", "Annee", "Paramètre"]).agg(
         Moyenne=('Valeur', 'mean'),
         Médiane=('Valeur', 'median'),
@@ -2224,7 +2221,7 @@ with tab_IM:
         CV_IQR2=('Valeur',cv_robuste_iqr2),
         SD_IQR2=('Valeur',sd_robuste_iqr2),
         CV_MAD=('Valeur',cv_robuste_mad),
-        SD_MAD=('Valeur',mad)
+        SD_MAD=('Valeur',calculate_mad)
         ).reset_index()
 
     # st.dataframe(data_filtrée_IM_grouped, hide_index = True)
