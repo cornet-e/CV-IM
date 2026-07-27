@@ -71,12 +71,12 @@ def nettoyer_colonnes(df: pd.DataFrame) -> pd.DataFrame:
     return df
 
 # === Fonctions de calcul de CV ===
-def cv(x):
+def calculate_cv(x):
     x = pd.to_numeric(x, errors='coerce')
     m = np.nanmean(x)
     return np.nan if m == 0 or np.isnan(m) else (np.nanstd(x) / m) * 100
 
-def sd(x):
+def calculate_sd(x):
     x = pd.to_numeric(x, errors='coerce')
     sd = np.nanstd(x)
     return sd
@@ -905,7 +905,7 @@ with tab_CV_intralot:
         Moyenne='mean',
         Mediane='median',
         Ecart_type='std',
-        CV=cv,
+        CV=calculate_cv,
         CV_IQR=cv_robuste_iqr,
         CV_IQR2=cv_robuste_iqr2,
         CV_MAD=cv_robuste_mad
@@ -1370,7 +1370,7 @@ with tab_CV_interlot:
         Moyenne='mean',
         Mediane='median',
         Ecart_type='std',
-        CV=cv,
+        CV=calculate_cv,
         # CV_IQR=cv_robuste_iqr,
         CV_IQR2=cv_robuste_iqr2,
         CV_MAD=cv_robuste_mad
@@ -1493,7 +1493,7 @@ with tab_CVref:
         Moyenne='mean',
         Mediane='median',
         Ecart_type='std',
-        CV=cv,
+        CV=calculate_cv,
         # CV_IQR=cv_robuste_iqr,
         CV_IQR2=cv_robuste_iqr2,
         CV_MAD=cv_robuste_mad
@@ -1532,7 +1532,7 @@ with tab_CVref:
             Moyenne='mean',
             Mediane='median',
             Ecart_type='std',
-            CV=cv,
+            CV=calculate_cv,
             CV_IQR2=cv_robuste_iqr2,
             CV_MAD=cv_robuste_mad
         ).reset_index()
@@ -2214,8 +2214,8 @@ with tab_IM:
         Médiane=('Valeur', 'median'),
         Ecart_type=('Valeur', 'std'),
         N=('Valeur', 'count'),
-        CV_classique=('Valeur',cv),
-        SD_classique=('Valeur',sd),
+        CV_classique=('Valeur',calculate_cv),
+        SD_classique=('Valeur',calculate_sd),
         CV_IQR=('Valeur',cv_robuste_iqr),
         SD_IQR=('Valeur',sd_robuste_iqr),
         CV_IQR2=('Valeur',cv_robuste_iqr2),
