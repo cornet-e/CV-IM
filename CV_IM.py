@@ -200,30 +200,60 @@ def calcul_sd_pooled_custom(group):
 
 def calculate_cv_pooled_robust_internal(df, param_col, lot_col):
     """Calcule le CV Pooled Robuste pour un sous-groupe de données"""
-    def get_mad_sd(x):
-        x = pd.to_numeric(x, errors='coerce').dropna()
-        if len(x) < 2: 
-            return np.nan
-        return np.nanmedian(np.abs(x - np.nanmedian(x))) * 1.4826
 
-    # Groupement par lot réel pour le calcul pooled
-    stats = df.groupby(lot_col)[param_col].agg([get_mad_sd, 'count']).dropna()
-    stats.columns = ['sd_rob', 'n']
-    stats = stats[stats['n'] > 1]
-    
-    if stats.empty: 
+    # 1. Sécurité Pandas 2.x/3.x : Si les colonnes ont été basculées dans l'index par le groupby
+    if not isinstance(df, pd.DataFrame):
         return np.nan
-    
-    numerator = ((stats['n'] - 1) * (stats['sd_rob']**2)).sum()
-    denominator = stats['n'].sum() - len(stats)
-    
-    if denominator <= 0: 
+
+    if lot_col not in df.columns or param_col not in df.columns:
+        df = df.reset_index()
+
+    # 2. Vérification finale de la présence des colonnes indispensables
+    if lot_col not in df.columns or param_col not in df.columns:
         return np.nan
-    
+
+    # 3. Fonction locale pour l'écart-type robuste (MAD * 1.4826)
+    def get_mad_sd(x):
+        x = pd.to_numeric(x, errors="coerce").dropna()
+        if len(x) < 2:
+            return np.nan
+        med = np.nanmedian(x)
+        return np.nanmedian(np.abs(x - med)) * 1.4826
+
+    # 4. Groupement par lot réel pour le calcul pooled
+    try:
+        stats = (
+            df.groupby(lot_col)[param_col].agg([get_mad_sd, "count"]).dropna()
+        )
+    except Exception:
+        return np.nan
+
+    if stats.empty:
+        return np.nan
+
+    stats.columns = ["sd_rob", "n"]
+    stats = stats[stats["n"] > 1]
+
+    if stats.empty:
+        return np.nan
+
+    # 5. Calcul des sous-composants
+    numerator = ((stats["n"] - 1) * (stats["sd_rob"] ** 2)).sum()
+    denominator = stats["n"].sum() - len(stats)
+
+    if denominator <= 0:
+        return np.nan
+
     sd_pooled_rob = np.sqrt(numerator / denominator)
-    moyenne_globale = df[param_col].mean()
-    
-    return (sd_pooled_rob / moyenne_globale) * 100 if moyenne_globale != 0 else np.nan
+
+    # Convertit param_col en numérique pour la moyenne globale
+    vals_param = pd.to_numeric(df[param_col], errors="coerce").dropna()
+    moyenne_globale = vals_param.mean()
+
+    if pd.isna(moyenne_globale) or moyenne_globale == 0:
+        return np.nan
+
+    return (sd_pooled_rob / moyenne_globale) * 100
 
 # === Fonctions de calcul des LT-CV
 
@@ -1510,27 +1540,19 @@ with tab_CVref:
         #     lambda x: calculate_cv_pooled_robust_internal(x, p, 'lot_num')
         # ).reset_index(name='CV_Pooled_Robuste').include_groups=True
         
-        # Calcul de pooled compatible TOUTES versions de Pandas
-        try:
-            # Essai sans include_groups (standard moderne Pandas 2.2+)
-            pooled_raw = temp_df.groupby([col_automate, "lot_niveau", "Annee"]).apply(
-                lambda x: calculate_cv_pooled_robust_internal(x, p, "lot_num")
-            )
-        except (TypeError, ValueError):
-            # Fallback si jamais une vieille version pose problème
-            pooled_raw = temp_df.groupby([col_automate, "lot_niveau", "Annee"]).apply(
-                lambda x: calculate_cv_pooled_robust_internal(x, p, "lot_num"),
-                include_groups=False,
-            )
+        # Appel standard moderne (sans include_groups qui fait planter Pandas 2.3+)
+        pooled_raw = temp_df.groupby([col_automate, "lot_niveau", "Annee"]).apply(
+            lambda x: calculate_cv_pooled_robust_internal(x, p, "lot_num")
+        )
 
-        # Sécurisation du type pour le merge
+
+        # Conversion propre en DataFrame pour la fusion
         if isinstance(pooled_raw, pd.Series):
             pooled = pooled_raw.reset_index(name="CV_Pooled_Robuste")
         elif isinstance(pooled_raw, pd.DataFrame):
             pooled = pooled_raw.reset_index()
         else:
             pooled = pd.DataFrame(pooled_raw).reset_index()
-            pooled.columns = [col_automate, "lot_niveau", "Annee", "CV_Pooled_Robuste"]
             
         # Fusion
         merged = stats.merge(pooled, on=[col_automate, 'lot_niveau', 'Annee'], how='left')
