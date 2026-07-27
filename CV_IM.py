@@ -1505,11 +1505,26 @@ with tab_CVref:
             CV_MAD=cv_robuste_mad
         ).reset_index()
         
-        # Calcul du CV Pooled Robuste pour ce paramètre précis
-        pooled = temp_df.groupby([col_automate, 'lot_niveau', 'Annee']).apply(
-            lambda x: calculate_cv_pooled_robust_internal(x, p, 'lot_num')
-        ).reset_index(name='CV_Pooled_Robuste').include_groups=True
+        # # Calcul du CV Pooled Robuste pour ce paramètre précis
+        # pooled = temp_df.groupby([col_automate, 'lot_niveau', 'Annee']).apply(
+        #     lambda x: calculate_cv_pooled_robust_internal(x, p, 'lot_num')
+        # ).reset_index(name='CV_Pooled_Robuste').include_groups=True
         
+        # 1. Calcul de pooled
+        pooled_raw = temp_df.groupby(
+            [col_automate, "lot_niveau", "Annee"], include_groups=True
+        ).apply(lambda x: calculate_cv_pooled_robust_internal(x, p, "lot_num"))
+
+        # 2. Sécurisation : Transformer systématiquement le résultat en un DataFrame valide
+        if isinstance(pooled_raw, pd.Series):
+            pooled = pooled_raw.reset_index(name="CV_Pooled_Robuste")
+        elif isinstance(pooled_raw, pd.DataFrame):
+            pooled = pooled_raw.reset_index()
+        else:
+            # Au cas où apply renvoie autre chose (ex: dict, list, tuple)
+            pooled = pd.DataFrame(pooled_raw).reset_index()
+            pooled.columns = [col_automate, "lot_niveau", "Annee", "CV_Pooled_Robuste"]
+
         # Fusion
         merged = stats.merge(pooled, on=[col_automate, 'lot_niveau', 'Annee'], how='left')
         merged['paramètre'] = p
